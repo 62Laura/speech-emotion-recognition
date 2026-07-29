@@ -122,7 +122,9 @@ nginx load-balances across however many `api` replicas are running, reachable at
 
 ## Load testing results (Locust)
 
-Tested with 10 concurrent simulated users against the deployed API (Render free tier), running `/predict`, `/status`, and `/metrics` in a realistic traffic mix.
+Three separate test runs, all using identical Locust settings (10 simulated users, ramp-up rate 2/second, ~60 seconds), so the numbers are directly comparable within each pair.
+
+### Run 1 — deployed API (Render, free tier, 1 instance)
 
 | Endpoint | Requests | Failures | Median (ms) | 95th %ile (ms) | Avg (ms) |
 |---|---|---|---|---|---|
@@ -131,12 +133,29 @@ Tested with 10 concurrent simulated users against the deployed API (Render free 
 | GET /metrics | 4 | 0 | 3,900 | 6,700 | 4,481 |
 | **Aggregated** | **37** | **0 (0%)** | **5,400** | **19,000** | **6,548** |
 
-**Findings:**
-- **0% failure rate** — the API remained stable and correct under concurrent load, no crashes or dropped requests.
-- **Latency is high** (multi-second median) — this is a genuine characteristic of the current deployment, not a code defect: Render's free tier provides very limited, shared CPU, and TensorFlow inference is CPU-intensive. The whole container appears CPU-starved during concurrent `/predict` calls, which is why even lightweight endpoints like `/status` slow down at the same time.
-- **Bottleneck is compute tier, not architecture** — the `docker-compose.yml` + nginx setup in this repo supports scaling to multiple containers specifically to address this; a production deployment on a paid tier with more CPU, or horizontally scaled containers, would be expected to reduce these latencies substantially.
-<img width="1080" height="534" alt="Screenshot 2026-07-29 at 14 48 09" src="https://github.com/user-attachments/assets/cb5601ab-60ce-475c-a673-d726fc65084a" />
+<img width="1080" height="534" alt="Screenshot 2026-07-29 at 14 48 09" src="https://github.com/user-attachments/assets/1c56c791-73f5-4073-a744-06fe8b79a444" />
 
+### Run 2 vs Run 3 — local Docker Compose, 1 container vs. 3 containers (the real comparison)
+
+Same machine, same network (localhost), same nginx load balancer in front — only the container count changes. This isolates the effect of scaling from confounds like network latency or hardware differences.
+
+| Metric (`/predict`) | 1 container | 3 containers | Change |
+|---|---|---|---|
+| Median | 150 ms | 140 ms | ~unchanged |
+| 95th percentile | 15,000 ms | 290 ms | **~52x faster** |
+| 99th percentile | 18,000 ms | 390 ms | **~46x faster** |
+| Average | 1,202 ms | 160 ms | **~7.5x faster** |
+| Failures | 0% | 0% | stable at both scales |
+<img width="1064" height="536" alt="locust-1-container" src="https://github.com/user-attachments/assets/07a3c885-5a7a-442a-9309-ca2fbed87e62" />
+<img width="1069" height="569" alt="locust-3-containers" src="https://github.com/user-attachments/assets/62fda673-2d99-4fa4-888d-fa515ddf22fb" />
+
+
+**Findings:**
+
+- **0% failure rate in every run** — the API stayed correct and stable under concurrent load at every scale tested, local and deployed.
+- **Scaling containers doesn't speed up a single request — it prevents requests from queueing behind each other.** The median latency barely moved between 1 and 3 containers, but the 95th/99th percentiles collapsed by 40-50x. With 1 container, some requests arriving during a burst had to wait for an earlier request's TensorFlow inference to finish before their own could even start; with 3 containers, that queueing mostly disappears. This is a textbook concurrency bottleneck, not a per-prediction performance problem.
+- **The deployed Render instance (Run 1) is far slower than the local single-container test (Run 2)**, even though both are technically "1 container." This isn't a fair like-for-like comparison, though — Render's free tier provides limited, shared, likely throttled CPU, while local testing runs on the host machine's full, dedicated CPU. The gap here reflects compute tier and network round-trip differences, not the container-count effect being measured in Runs 2 vs 3.
+- **Practical implication:** for production traffic with any meaningful concurrency, running multiple container replicas behind a load balancer (as set up in `docker-compose.yml` + `nginx/`) is essential — a single instance's tail latency under load is bad enough to be a real user-facing problem, while the fix (more replicas) is inexpensive and effective.
 
 ## Known limitations
 
