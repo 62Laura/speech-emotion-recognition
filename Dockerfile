@@ -1,31 +1,32 @@
 # Speech Emotion Recognition API
 #
-# Builds a container that serves the trained model behind the FastAPI app
-# in api/main.py. Includes the baseline data/train + data/test folders so
-# /retrain has something to train on even in a fresh container -- newly
-# uploaded clips via /upload are added on top of this baseline.
+# Note: data/ is intentionally NOT copied into this image. The full TESS
+# dataset is ~270MB, which makes every build and every cold-start slower
+# for no benefit -- serving predictions only needs models/, not the
+# training data. data/train + data/test are created empty here and get
+# populated by the /upload endpoint when someone actually wants to
+# retrain, which is the realistic way this would work in production
+# anyway (uploaded data, not data baked into the image).
 
 FROM python:3.11-slim
 
 WORKDIR /app
 
-# libsndfile1 is required by librosa/soundfile to actually read .wav files --
-# without it, every preprocessing call fails at import/runtime, not build time,
-# which is a nasty surprise to debug in a container if you forget it.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libsndfile1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies first (separately from copying code) so Docker can
-# cache this layer -- code changes won't force a full dependency reinstall.
 COPY api/requirements.txt ./api/requirements.txt
 RUN pip install --no-cache-dir -r api/requirements.txt
 
-# Now bring in the actual application
 COPY src/ ./src/
 COPY api/ ./api/
 COPY models/ ./models/
-COPY data/ ./data/
+
+RUN mkdir -p data/train/angry data/train/disgust data/train/fear data/train/happy \
+    data/train/neutral data/train/pleasant_surprise data/train/sad \
+    data/test/angry data/test/disgust data/test/fear data/test/happy \
+    data/test/neutral data/test/pleasant_surprise data/test/sad
 
 EXPOSE 8000
 
