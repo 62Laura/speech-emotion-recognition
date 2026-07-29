@@ -1,0 +1,1 @@
+{"train": {"angry": 320, "disgust": 320, "fear": 320, "happy": 320, "neutral": 320, "pleasant_surprise": 320, "sad": 320}, "test": {"angry": 80, "disgust": 80, "fear": 80, "happy": 80, "neutral": 80, "pleasant_surprise": 80, "sad": 80}}

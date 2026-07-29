@@ -1,0 +1,28 @@
+# Lets you scale the API to multiple containers behind a single nginx
+# endpoint, which is what the Locust load test (Task 4) points at --
+# so you can compare latency/throughput at, e.g., 1 vs 3 vs 5 containers,
+# all through the same URL.
+#
+# Usage:
+#   docker compose up --build --scale api=1 -d   # baseline
+#   docker compose up --build --scale api=3 -d   # scaled
+#   (nginx is reachable at http://localhost:8080 either way)
+#
+# Note: the `api` service intentionally has no `container_name` or fixed
+# `ports` mapping to the host -- Compose needs to assign each scaled
+# replica its own identity, which a fixed name/port would prevent.
+
+services:
+  api:
+    build: .
+    expose:
+      - "8000"
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
