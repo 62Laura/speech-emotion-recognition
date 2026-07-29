@@ -146,7 +146,9 @@ Same machine, same network (localhost), same nginx load balancer in front — on
 | 99th percentile | 18,000 ms | 390 ms | **~46x faster** |
 | Average | 1,202 ms | 160 ms | **~7.5x faster** |
 | Failures | 0% | 0% | stable at both scales |
+
 <img width="1064" height="536" alt="locust-1-container" src="https://github.com/user-attachments/assets/07a3c885-5a7a-442a-9309-ca2fbed87e62" />
+
 <img width="1069" height="569" alt="locust-3-containers" src="https://github.com/user-attachments/assets/62fda673-2d99-4fa4-888d-fa515ddf22fb" />
 
 
