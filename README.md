@@ -6,7 +6,7 @@ An end-to-end machine learning pipeline that classifies the emotion expressed in
 
 | | |
 |---|---|
-| **Video demo** | `TODO: YouTube link here` |
+| **Video demo** | `https://youtu.be/YFBF6G-3t5M` |
 | **Live API** | https://speech-emotion-recognition-nnf7.onrender.com |
 | **API docs (interactive)** | https://speech-emotion-recognition-nnf7.onrender.com/docs |
 | **Live dashboard (UI)** | https://speech-emotion-recognition-1-3z1g.onrender.com/ |
